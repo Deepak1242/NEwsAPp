@@ -68,3 +68,8 @@ task = "shell.exec"
 args = "npm run expo:dev"
 waitForPort = 8081
 ensurePreviewReachable = "/status"
+
+[userenv]
+
+[userenv.shared]
+MEDIASTACK_API_KEY = "a44f5a44fe1529d8c59dcb55bf0c1c6c"
