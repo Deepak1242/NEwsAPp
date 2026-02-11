@@ -42,6 +42,12 @@
     ],
     "experiments": {
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "43cb2019-af29-4b89-a7c9-1c034bf084c7"
+      }
+    },
+    "owner": "demon231"
   }
 }

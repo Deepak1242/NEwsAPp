@@ -1,6 +1,6 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "node:http";
-import { randomUUID } from "crypto";
+import { createHash } from "crypto";
 
 const MEDIASTACK_API_KEY = process.env.MEDIASTACK_API_KEY;
 const MEDIASTACK_BASE_URL = "http://api.mediastack.com/v1";
@@ -78,7 +78,7 @@ async function fetchFromMediaStack(
   }
 
   const url = `${MEDIASTACK_BASE_URL}/news?${params.toString()}`;
-  
+
   console.log(`Fetching from MediaStack: ${url.replace(MEDIASTACK_API_KEY, "***")}`);
 
   const response = await fetch(url);
@@ -96,8 +96,35 @@ async function fetchFromMediaStack(
     throw new Error((result as any).error.message || "MediaStack API error");
   }
 
-  const articles = (result.data || []).map((article) => ({
-    id: randomUUID(),
+  // Deduplicate articles based on URL AND title (for syndicated content)
+  const seenUrls = new Set<string>();
+  const seenTitles = new Set<string>();
+
+  const uniqueArticles = (result.data || []).filter((article) => {
+    // Skip if no URL or title
+    if (!article.url || !article.title) {
+      return false;
+    }
+
+    // Skip if URL already seen
+    if (seenUrls.has(article.url)) {
+      return false;
+    }
+
+    // Skip if title already seen (syndicated content)
+    const normalizedTitle = article.title.toLowerCase().trim();
+    if (seenTitles.has(normalizedTitle)) {
+      return false;
+    }
+
+    seenUrls.add(article.url);
+    seenTitles.add(normalizedTitle);
+    return true;
+  });
+
+  const articles = uniqueArticles.map((article) => ({
+    // Use SHA256 hash of URL for unique, stable ID
+    id: createHash("sha256").update(article.url).digest("hex").slice(0, 24),
     title: article.title,
     description: article.description,
     url: article.url,
@@ -112,7 +139,10 @@ async function fetchFromMediaStack(
 
   return {
     data: articles,
-    pagination: result.pagination,
+    pagination: {
+      ...result.pagination,
+      count: articles.length,  // Update count to reflect deduplicated results
+    },
   };
 }
 
